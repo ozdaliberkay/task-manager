@@ -1,0 +1,191 @@
+@model List<TaskManagerApp.Models.Project>
+@using TaskManagerApp.Models
+@{
+    ViewData["Title"] = "Proje Panosu";
+    var recentTasks = ViewBag.RecentTasks as List<TaskItem> ?? new();
+    var users       = ViewBag.Users       as List<AppUser>  ?? new();
+    int totalTasks     = ViewBag.TotalTasks;
+    int completedTasks = ViewBag.CompletedTasks;
+    int inProgressTasks= ViewBag.InProgressTasks;
+    int totalMembers   = ViewBag.TotalMembers;
+    double overallRate = totalTasks > 0 ? Math.Round((double)completedTasks / totalTasks * 100, 1) : 0;
+}
+
+<!-- Sayfa Başlığı -->
+<div class="tm-page-header">
+    <div>
+        <h1 class="tm-page-title">Proje Panosu</h1>
+        <p class="tm-page-subtitle">Tüm projelerin anlık özeti ve ekip performansı</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Task" asp-action="Create" class="tm-btn tm-btn-secondary">
+            <i class="bi bi-plus"></i> Görev Ekle
+        </a>
+        <button class="tm-btn tm-btn-primary">
+            <i class="bi bi-plus-lg"></i> Yeni Proje
+        </button>
+    </div>
+</div>
+
+<!-- KPI Kartlar -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="tm-stat-card" style="--accent-color:#7C3AED;">
+            <div class="tm-stat-icon" style="background:rgba(124,58,237,.15);color:#9F67FF;">
+                <i class="bi bi-folder2-open"></i>
+            </div>
+            <div class="tm-stat-value">@Model.Count</div>
+            <div class="tm-stat-label">Aktif Proje</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="tm-stat-card" style="--accent-color:#06B6D4;">
+            <div class="tm-stat-icon" style="background:rgba(6,182,212,.15);color:#22D3EE;">
+                <i class="bi bi-list-task"></i>
+            </div>
+            <div class="tm-stat-value">@totalTasks</div>
+            <div class="tm-stat-label">Toplam Görev</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="tm-stat-card" style="--accent-color:#10B981;">
+            <div class="tm-stat-icon" style="background:rgba(16,185,129,.15);color:#34D399;">
+                <i class="bi bi-patch-check-fill"></i>
+            </div>
+            <div class="tm-stat-value">%@overallRate</div>
+            <div class="tm-stat-label">Tamamlanma Oranı</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="tm-stat-card" style="--accent-color:#EC4899;">
+            <div class="tm-stat-icon" style="background:rgba(236,72,153,.15);color:#F472B6;">
+                <i class="bi bi-people-fill"></i>
+            </div>
+            <div class="tm-stat-value">@totalMembers</div>
+            <div class="tm-stat-label">Ekip Üyesi</div>
+        </div>
+    </div>
+</div>
+
+<!-- Projeler -->
+<div class="row g-3 mb-4">
+    @foreach (var project in Model)
+    {
+        int completionPct = project.TotalTasks > 0
+            ? (int)Math.Round((double)project.CompletedTasks / project.TotalTasks * 100)
+            : 0;
+        <div class="col-md-4">
+            <a asp-controller="Project" asp-action="Notes" asp-route-id="@project.Id"
+               class="tm-project-card" style="--project-color:@project.Color;">
+                <!-- Proje Başlık -->
+                <div class="d-flex align-items-start justify-content-between mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span style="font-size:26px;">@project.Icon</span>
+                        <div>
+                            <div style="font-size:15px;font-weight:700;color:#F1F1F5;">@project.Name</div>
+                            <div style="font-size:11.5px;color:#8B8BA7;">@project.Owner</div>
+                        </div>
+                    </div>
+                    <span style="font-size:12px;font-weight:700;color:@project.Color;">%@completionPct</span>
+                </div>
+
+                <p style="font-size:12.5px;color:#8B8BA7;margin-bottom:12px;line-height:1.5;">@project.Description</p>
+
+                <!-- İlerleme -->
+                <div class="tm-progress mb-3" style="height:8px;">
+                    <div class="tm-progress-bar" style="width:@completionPct%;background:@project.Color;"></div>
+                </div>
+
+                <!-- İstatistikler -->
+                <div class="d-flex justify-content-between" style="font-size:12px;color:#8B8BA7;">
+                    <span><i class="bi bi-check2 me-1"></i>@project.CompletedTasks / @project.TotalTasks görev</span>
+                    <span><i class="bi bi-people me-1"></i>@project.Members üye</span>
+                </div>
+
+                <hr style="border-color:rgba(255,255,255,.07);margin:12px 0;" />
+
+                <!-- Avatar Grubu -->
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="tm-avatar-group">
+                        @{
+                            var colors = new[] { "#7C3AED", "#EC4899", "#06B6D4", "#F59E0B" };
+                            for (int i = 0; i < project.TeamMembers.Count; i++)
+                            {
+                                <div class="tm-avatar tm-avatar-sm" style="background:@colors[i % colors.Length];">
+                                    @project.TeamMembers[i]
+                                </div>
+                            }
+                        }
+                    </div>
+                    <div style="font-size:11px;color:#8B8BA7;">
+                        <i class="bi bi-calendar3 me-1"></i>@project.EndDate.ToString("MMM yyyy")
+                    </div>
+                </div>
+            </a>
+        </div>
+    }
+</div>
+
+<!-- Son Görevler + Ekip -->
+<div class="row g-4">
+    <!-- Son Görevler -->
+    <div class="col-md-7">
+        <div class="tm-card">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="tm-card-title mb-0"><i class="bi bi-clock-history me-2 text-accent"></i>Son Eklenen Görevler</h5>
+                <a asp-controller="Task" asp-action="Index" class="tm-btn tm-btn-ghost" style="font-size:12px;padding:6px 12px;">
+                    Tümünü Gör <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                @foreach (var t in recentTasks)
+                {
+                    <a asp-controller="Task" asp-action="Details" asp-route-id="@t.Id"
+                       class="d-flex align-items-center gap-3 p-2 rounded text-decoration-none"
+                       style="transition:all .2s; border:1px solid transparent;" onmouseover="this.style.background='var(--tm-surface-2)'" onmouseout="this.style.background=''">
+                        <div class="tm-avatar tm-avatar-sm" style="background:#7C3AED;flex-shrink:0;">
+                            @t.AssigneeAvatar
+                        </div>
+                        <div style="flex:1;min-width:0;">
+                            <div style="font-size:13px;font-weight:600;color:#F1F1F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@t.Title</div>
+                            <div style="font-size:11px;color:#8B8BA7;">@t.ProjectName · @t.Assignee</div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="tm-progress" style="width:60px;">
+                                <div class="tm-progress-bar @(t.Progress == 100 ? "done" : "")" style="width:@t.Progress%;"></div>
+                            </div>
+                            <span style="font-size:12px;font-weight:700;color:#F1F1F5;min-width:32px;text-align:right;">%@t.Progress</span>
+                        </div>
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Ekip -->
+    <div class="col-md-5">
+        <div class="tm-card">
+            <h5 class="tm-card-title mb-3"><i class="bi bi-people-fill me-2 text-accent"></i>Ekip Durumu</h5>
+            <div class="d-flex flex-column gap-2">
+                @foreach (var u in users)
+                {
+                    <div class="d-flex align-items-center gap-2 p-2 rounded" style="transition:all .2s;" onmouseover="this.style.background='var(--tm-surface-2)'" onmouseout="this.style.background=''">
+                        <div style="position:relative;">
+                            <div class="tm-avatar tm-avatar-sm" style="background:@u.AvatarColor;">@u.AvatarInitials</div>
+                            @if (u.IsOnline)
+                            {
+                                <span style="position:absolute;bottom:0;right:0;width:9px;height:9px;background:#10B981;border-radius:50%;border:2px solid var(--tm-surface);"></span>
+                            }
+                        </div>
+                        <div style="flex:1;">
+                            <div style="font-size:13px;font-weight:500;color:#F1F1F5;">@u.FullName</div>
+                            <div style="font-size:11px;color:#8B8BA7;">@u.Role · @u.Department</div>
+                        </div>
+                        <a asp-controller="Auth" asp-action="Profile" asp-route-id="@u.Id"
+                           class="tm-btn tm-btn-ghost" style="padding:4px 10px;font-size:11px;">Profil</a>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

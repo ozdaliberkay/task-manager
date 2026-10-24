@@ -1,0 +1,101 @@
+@* Partial View: _TaskCard.cshtml
+   Kullanım: @await Html.PartialAsync("_TaskCard", task)
+   Görev listesi ve dashboard'da kullanılır. *@
+@model TaskManagerApp.Models.TaskItem
+@using TaskManagerApp.Models
+
+@{
+    string statusClass = Model.Status switch
+    {
+        TaskManagerApp.Models.TaskStatus.Done       => "tm-status-done",
+        TaskManagerApp.Models.TaskStatus.InProgress => "tm-status-inprogress",
+        TaskManagerApp.Models.TaskStatus.Review     => "tm-status-review",
+        _                                           => "tm-status-todo"
+    };
+    string statusLabel = Model.Status switch
+    {
+        TaskManagerApp.Models.TaskStatus.Done       => "✅ Tamamlandı",
+        TaskManagerApp.Models.TaskStatus.InProgress => "🔵 Devam Ediyor",
+        TaskManagerApp.Models.TaskStatus.Review     => "🟡 İncelemede",
+        _                                           => "⏳ Bekliyor"
+    };
+    string priorityClass = Model.Priority switch
+    {
+        TaskPriority.Urgent => "tm-priority-urgent",
+        TaskPriority.High   => "tm-priority-high",
+        TaskPriority.Medium => "tm-priority-medium",
+        _                   => "tm-priority-low"
+    };
+    string priorityIcon = Model.Priority switch
+    {
+        TaskPriority.Urgent => "bi-exclamation-circle-fill",
+        TaskPriority.High   => "bi-arrow-up-circle-fill",
+        TaskPriority.Medium => "bi-dash-circle-fill",
+        _                   => "bi-arrow-down-circle-fill"
+    };
+    string priorityLabel = Model.Priority switch
+    {
+        TaskPriority.Urgent => "Acil",
+        TaskPriority.High   => "Yüksek",
+        TaskPriority.Medium => "Orta",
+        _                   => "Düşük"
+    };
+    bool isLate = Model.DueDate < DateTime.Today && Model.Status != TaskManagerApp.Models.TaskStatus.Done;
+}
+
+<div class="tm-task-card priority-@Model.Priority.ToString().ToLower() task-card-clickable"
+     data-task-id="@Model.Id"
+     style="cursor:pointer; transition: all 0.2s;">
+
+    <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+        <div style="flex:1;min-width:0;">
+            <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                <span class="tm-status @statusClass" style="font-size:11px;">@statusLabel</span>
+                <span class="tm-priority @priorityClass" style="font-size:11px;">
+                    <i class="bi @priorityIcon"></i> @priorityLabel
+                </span>
+            </div>
+            <div style="font-size:14px;font-weight:700;color:#F1F1F5;line-height:1.3;
+                        white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                @Model.Title
+            </div>
+            @if (!string.IsNullOrEmpty(Model.Description))
+            {
+                <div style="font-size:12px;color:#8B8BA7;margin-top:3px;
+                            white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                    @Model.Description
+                </div>
+            }
+        </div>
+        <a asp-controller="Task" asp-action="Details" asp-route-id="@Model.Id"
+           class="tm-btn tm-btn-ghost flex-shrink-0" style="padding:4px 10px;font-size:11px;"
+           title="Detayları Aç">
+            <i class="bi bi-arrow-up-right"></i>
+        </a>
+    </div>
+
+    <div class="tm-progress mb-2">
+        <div class="tm-progress-bar @(Model.Progress == 100 ? "done" : Model.Progress >= 80 ? "review" : "")"
+             style="width:@Model.Progress%;"></div>
+    </div>
+
+    <div class="d-flex align-items-center justify-content-between" style="font-size:11.5px;color:#8B8BA7;">
+        <div class="d-flex align-items-center gap-1">
+            <span style="font-size:10px;font-weight:700;color:@(Model.Progress == 100 ? "#10B981" : "#9F67FF");">
+                %@Model.Progress
+            </span>
+            <span>·</span>
+            <span><i class="bi bi-folder2 me-1"></i>@Model.ProjectName</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            @if (Model.Notes.Any())
+            {
+                <span title="@Model.Notes.Count not"><i class="bi bi-chat-dots"></i> @Model.Notes.Count</span>
+            }
+            <span style="color:@(isLate ? "#EF4444" : "#8B8BA7");">
+                <i class="bi bi-calendar2 me-1"></i>@Model.DueDate.ToString("dd MMM")
+                @if (isLate) { <span>⚠</span> }
+            </span>
+        </div>
+    </div>
+</div>

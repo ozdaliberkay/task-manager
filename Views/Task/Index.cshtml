@@ -1,0 +1,237 @@
+@model List<TaskManagerApp.Models.TaskItem>
+@using TaskManagerApp.Models
+@{
+    ViewData["Title"] = "Görev Listesi";
+    var users    = ViewBag.Users    as List<AppUser>  ?? new();
+    var projects = ViewBag.Projects as List<Project>  ?? new();
+    string userRole = ViewBag.UserRole?.ToString() ?? "";
+    bool isAdminOrPM = userRole == "Admin" || userRole == "ProjectManager";
+}
+
+<!-- Sayfa Başlığı -->
+<div class="tm-page-header">
+    <div>
+        <h1 class="tm-page-title">Görev Listesi</h1>
+        <p class="tm-page-subtitle">Tüm görevler – atanan kişi, durum ve ilerleme takibi</p>
+    </div>
+    @if (isAdminOrPM)
+    {
+        <a asp-controller="Task" asp-action="Create" class="tm-btn tm-btn-primary">
+            <i class="bi bi-plus-lg"></i> Yeni Görev
+        </a>
+    }
+</div>
+
+<!-- ViewComponent: Görev İstatistikleri -->
+@await Component.InvokeAsync("TaskStats")
+
+<!-- Filtre Çubuğu -->
+<form method="get" asp-action="Index" asp-controller="Task">
+    <div class="tm-filter-bar">
+        <i class="bi bi-funnel" style="color:#8B8BA7;"></i>
+
+        <select name="status" class="tm-form-control" style="width:auto;min-width:140px;">
+            <option value="">Tüm Durumlar</option>
+            <option value="Todo"       selected="@(ViewBag.CurrentStatus == "Todo"       ? "selected" : null)">⏳ Bekliyor</option>
+            <option value="InProgress" selected="@(ViewBag.CurrentStatus == "InProgress" ? "selected" : null)">🔵 Devam Ediyor</option>
+            <option value="Review"     selected="@(ViewBag.CurrentStatus == "Review"     ? "selected" : null)">🟡 İncelemede</option>
+            <option value="Done"       selected="@(ViewBag.CurrentStatus == "Done"       ? "selected" : null)">✅ Tamamlandı</option>
+        </select>
+
+        <select name="priority" class="tm-form-control" style="width:auto;min-width:140px;">
+            <option value="">Tüm Öncelikler</option>
+            <option value="Low"    selected="@(ViewBag.CurrentPriority == "Low"    ? "selected" : null)">🟢 Düşük</option>
+            <option value="Medium" selected="@(ViewBag.CurrentPriority == "Medium" ? "selected" : null)">🔵 Orta</option>
+            <option value="High"   selected="@(ViewBag.CurrentPriority == "High"   ? "selected" : null)">🟠 Yüksek</option>
+            <option value="Urgent" selected="@(ViewBag.CurrentPriority == "Urgent" ? "selected" : null)">🔴 Acil</option>
+        </select>
+
+        <select name="projectId" class="tm-form-control" style="width:auto;min-width:160px;">
+            <option value="">Tüm Projeler</option>
+            @foreach (var p in projects)
+            {
+                <option value="@p.Id" selected="@(ViewBag.CurrentProjectId?.ToString() == p.Id.ToString() ? "selected" : null)">@p.Name</option>
+            }
+        </select>
+
+        <button type="submit" class="tm-btn tm-btn-primary" style="padding:8px 16px;">
+            <i class="bi bi-search"></i> Filtrele
+        </button>
+
+        @if (ViewBag.CurrentStatus != null || ViewBag.CurrentPriority != null || ViewBag.CurrentProjectId != null)
+        {
+            <a asp-action="Index" class="tm-btn tm-btn-ghost" style="padding:8px 14px;">
+                <i class="bi bi-x-circle"></i> Temizle
+            </a>
+        }
+
+        <span style="margin-left:auto;font-size:12px;color:#8B8BA7;">@Model.Count görev listelendi</span>
+    </div>
+</form>
+
+<!-- Görev Tablosu -->
+<div class="tm-table-wrapper">
+    @if (Model.Any())
+    {
+        <table class="tm-table" id="taskTable">
+            <thead>
+                <tr>
+                    <th>GÖREV</th>
+                    <th>ATANAN KİŞİ</th>
+                    <th>PROJE</th>
+                    <th>ÖNCELİK</th>
+                    <th>DURUM</th>
+                    <th>İLERLEME</th>
+                    <th>SÜRE</th>
+                    <th>BİTİŞ TARİHİ</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var task in Model)
+                {
+                    <tr class="task-row" data-task-id="@task.Id" style="cursor:pointer;"
+                        title="Detayları görmek için tıklayın">
+                        <!-- Görev Adı -->
+                        <td style="min-width:200px;">
+                            <div style="font-weight:600;color:#F1F1F5;margin-bottom:2px;">@task.Title</div>
+                            <div style="font-size:11.5px;color:#8B8BA7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;">
+                                @task.Description
+                            </div>
+                        </td>
+
+                        <!-- Atanan Kişi -->
+                        <td>
+                            @{
+                                var assigneeUser = users.FirstOrDefault(u => u.FullName == task.Assignee);
+                                var avatarColor  = assigneeUser?.AvatarColor ?? "#7C3AED";
+                            }
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="tm-avatar tm-avatar-sm" style="background:@avatarColor;">
+                                    @task.AssigneeAvatar
+                                </div>
+                                <span style="font-size:13px;font-weight:500;">@task.Assignee</span>
+                            </div>
+                        </td>
+
+                        <!-- Proje -->
+                        <td>
+                            <span style="font-size:12.5px;color:#8B8BA7;">
+                                <i class="bi bi-folder2 me-1"></i>@task.ProjectName
+                            </span>
+                        </td>
+
+                        <!-- Öncelik -->
+                        <td>
+                            @switch (task.Priority)
+                            {
+                                case TaskPriority.Urgent:
+                                    <span class="tm-priority tm-priority-urgent"><i class="bi bi-exclamation-circle-fill"></i> Acil</span>
+                                    break;
+                                case TaskPriority.High:
+                                    <span class="tm-priority tm-priority-high"><i class="bi bi-arrow-up-circle-fill"></i> Yüksek</span>
+                                    break;
+                                case TaskPriority.Medium:
+                                    <span class="tm-priority tm-priority-medium"><i class="bi bi-dash-circle-fill"></i> Orta</span>
+                                    break;
+                                default:
+                                    <span class="tm-priority tm-priority-low"><i class="bi bi-arrow-down-circle-fill"></i> Düşük</span>
+                                    break;
+                            }
+                        </td>
+
+                        <!-- Durum -->
+                        <td>
+                            @switch (task.Status)
+                            {
+                                case TaskManagerApp.Models.TaskStatus.Done:
+                                    <span class="tm-status tm-status-done">✅ Tamamlandı</span>
+                                    break;
+                                case TaskManagerApp.Models.TaskStatus.InProgress:
+                                    <span class="tm-status tm-status-inprogress">🔵 Devam Ediyor</span>
+                                    break;
+                                case TaskManagerApp.Models.TaskStatus.Review:
+                                    <span class="tm-status tm-status-review">🟡 İncelemede</span>
+                                    break;
+                                default:
+                                    <span class="tm-status tm-status-todo">⏳ Bekliyor</span>
+                                    break;
+                            }
+                        </td>
+
+                        <!-- İlerleme -->
+                        <td style="min-width:120px;">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="tm-progress flex-grow-1">
+                                    <div class="tm-progress-bar @(task.Progress == 100 ? "done" : task.Progress >= 80 ? "review" : "")"
+                                         style="width:@task.Progress%;"></div>
+                                </div>
+                                <span style="font-size:12px;font-weight:700;color:#F1F1F5;min-width:36px;">%@task.Progress</span>
+                            </div>
+                        </td>
+
+                        <!-- Süre -->
+                        <td>
+                            <span style="font-size:12.5px;color:#8B8BA7;">
+                                <i class="bi bi-clock me-1"></i>@task.LoggedHours<span style="color:#5A5A75;">/@task.EstimatedHours sa</span>
+                            </span>
+                        </td>
+
+                        <!-- Bitiş Tarihi -->
+                        <td>
+                            @{
+                                bool isLate = task.DueDate < DateTime.Today && task.Status != TaskManagerApp.Models.TaskStatus.Done;
+                            }
+                            <span style="font-size:12.5px; color:@(isLate ? "#EF4444" : "#8B8BA7");">
+                                <i class="bi bi-calendar2 me-1"></i>@task.DueDate.ToString("dd MMM yyyy")
+                                @if (isLate) { <span class="ms-1 fw-bold">⚠</span> }
+                            </span>
+                        </td>
+
+                        <!-- Detay Butonu -->
+                        <td>
+                            <a asp-controller="Task" asp-action="Details" asp-route-id="@task.Id"
+                               class="tm-btn tm-btn-ghost" style="padding:6px 12px;font-size:12px;"
+                               title="Görev Detayları">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else
+    {
+        <div class="text-center py-5" style="color:#8B8BA7;">
+            <i class="bi bi-search" style="font-size:48px;display:block;margin-bottom:16px;opacity:.3;"></i>
+            <h5 style="color:#F1F1F5;margin-bottom:8px;">Görev bulunamadı</h5>
+            <p style="font-size:13px;">Filtre kriterlerinizi değiştirmeyi deneyin</p>
+            <a asp-action="Index" class="tm-btn tm-btn-primary mt-2">Filtreleri Temizle</a>
+        </div>
+    }
+</div>
+
+@section Scripts {
+<script>
+    // Satıra tıklanınca görev detay sayfasına git
+    document.querySelectorAll('.task-row').forEach(function(row) {
+        row.addEventListener('click', function(e) {
+            // Buton ve link tıklamalarını engelleme
+            if (e.target.closest('a') || e.target.closest('button')) return;
+            const taskId = this.dataset.taskId;
+            if (taskId) {
+                window.location.href = '/Task/Details/' + taskId;
+            }
+        });
+
+        // Hover efekti
+        row.addEventListener('mouseenter', function() {
+            this.style.background = 'var(--tm-surface-2)';
+        });
+        row.addEventListener('mouseleave', function() {
+            this.style.background = '';
+        });
+    });
+</script>
+}

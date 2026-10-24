@@ -1,0 +1,195 @@
+@model TaskManagerApp.Models.Project
+@using TaskManagerApp.Models
+@using TaskStatus = TaskManagerApp.Models.TaskStatus
+@{
+    ViewData["Title"] = Model.Name;
+    var tasks       = ViewBag.Tasks       as List<TaskItem> ?? new();
+    var allProjects = ViewBag.AllProjects as List<Project>  ?? new();
+    string userRole = ViewBag.UserRole?.ToString() ?? "";
+    bool isAdminOrPM = userRole == "Admin" || userRole == "ProjectManager";
+
+    int completionPct = Model.TotalTasks > 0 ? (int)Math.Round((double)Model.CompletedTasks / Model.TotalTasks * 100) : 0;
+}
+
+<!-- Sayfa Başlığı -->
+<div class="tm-page-header">
+    <div class="d-flex align-items-center gap-3">
+        <a asp-controller="Project" asp-action="Dashboard" class="tm-btn tm-btn-ghost" style="padding:8px 14px;">
+            <i class="bi bi-arrow-left"></i>
+        </a>
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span style="font-size:26px;">@Model.Icon</span>
+                <h1 class="tm-page-title mb-0">@Model.Name</h1>
+                <div style="width:10px;height:10px;border-radius:50%;background:@Model.Color;"></div>
+            </div>
+            <p class="tm-page-subtitle">@Model.Description · @Model.Owner tarafından yönetiliyor</p>
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Project" asp-action="Notes" asp-route-id="@Model.Id"
+           class="tm-btn tm-btn-secondary">
+            <i class="bi bi-journal-text"></i> Notlar
+        </a>
+        @if (isAdminOrPM)
+        {
+            <a asp-controller="Task" asp-action="Create" class="tm-btn tm-btn-ghost">
+                <i class="bi bi-plus-lg"></i> Görev Ekle
+            </a>
+        }
+        <a asp-controller="Task" asp-action="Index" asp-route-projectId="@Model.Id"
+           class="tm-btn tm-btn-primary">
+            <i class="bi bi-list-task"></i> Görevleri Gör
+        </a>
+    </div>
+</div>
+
+<!-- Proje İlerleme Kartı -->
+<div class="tm-card mb-4" style="background:linear-gradient(135deg,rgba(124,58,237,.08),rgba(6,182,212,.04));border-color:rgba(124,58,237,.2);">
+    <div class="row align-items-center g-4">
+        <div class="col-md-6">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span style="font-size:14px;font-weight:600;color:#F1F1F5;">Genel İlerleme</span>
+                <span style="font-size:28px;font-weight:800;color:@Model.Color;">%@completionPct</span>
+            </div>
+            <div class="tm-progress" style="height:12px;">
+                <div class="tm-progress-bar" style="width:@completionPct%;background:@Model.Color;"></div>
+            </div>
+            <div class="d-flex justify-content-between mt-2" style="font-size:12px;color:#8B8BA7;">
+                <span><i class="bi bi-calendar-event me-1"></i>@Model.StartDate.ToString("dd MMM yyyy")</span>
+                <span><i class="bi bi-flag me-1"></i>@Model.EndDate.ToString("dd MMM yyyy")</span>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="row g-3 text-center">
+                <div class="col-6">
+                    <div style="background:var(--tm-surface-2);border-radius:10px;padding:12px;">
+                        <div style="font-size:22px;font-weight:800;color:#10B981;">@Model.CompletedTasks</div>
+                        <div style="font-size:11px;color:#8B8BA7;text-transform:uppercase;letter-spacing:.5px;">Tamamlanan</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div style="background:var(--tm-surface-2);border-radius:10px;padding:12px;">
+                        <div style="font-size:22px;font-weight:800;color:#06B6D4;">@(Model.TotalTasks - Model.CompletedTasks)</div>
+                        <div style="font-size:11px;color:#8B8BA7;text-transform:uppercase;letter-spacing:.5px;">Kalan</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div style="background:var(--tm-surface-2);border-radius:10px;padding:12px;">
+                        <div style="font-size:22px;font-weight:800;color:#F59E0B;">@Model.Members</div>
+                        <div style="font-size:11px;color:#8B8BA7;text-transform:uppercase;letter-spacing:.5px;">Üye</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div style="background:var(--tm-surface-2);border-radius:10px;padding:12px;">
+                        <div style="font-size:22px;font-weight:800;color:#9F67FF;">@Model.TotalTasks</div>
+                        <div style="font-size:11px;color:#8B8BA7;text-transform:uppercase;letter-spacing:.5px;">Toplam Görev</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ViewComponent: Proje Görev İstatistikleri -->
+@await Component.InvokeAsync("TaskStats", new { projectId = Model.Id })
+
+<!-- Durum Dağılımı + Görevler -->
+<div class="row g-4">
+    <!-- Sol: Görev Listesi -->
+    <div class="col-lg-8">
+        <div class="tm-card">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="tm-card-title mb-0">
+                    <i class="bi bi-list-task me-2 text-accent"></i>Proje Görevleri
+                </h5>
+                <a asp-controller="Task" asp-action="Index" asp-route-projectId="@Model.Id"
+                   class="tm-btn tm-btn-ghost" style="font-size:12px;padding:6px 12px;">
+                    Tümünü Gör <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+            @if (tasks.Any())
+            {
+                <div class="d-flex flex-column gap-2">
+                    @* PartialView kullanımı: _TaskCard her görev kartı için render edilir *@
+                    @foreach (var task in tasks)
+                    {
+                        @await Html.PartialAsync("_TaskCard", task)
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="text-center py-5" style="color:#8B8BA7;">
+                    <i class="bi bi-inbox" style="font-size:40px;display:block;margin-bottom:12px;opacity:.4;"></i>
+                    <p style="font-size:14px;">Bu projede henüz görev yok</p>
+                    @if (isAdminOrPM)
+                    {
+                        <a asp-controller="Task" asp-action="Create" class="tm-btn tm-btn-primary mt-2">
+                            <i class="bi bi-plus-lg"></i> Görev Ekle
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Sağ: Durum & Diğer Projeler -->
+    <div class="col-lg-4">
+        <!-- Durum Dağılımı -->
+        <div class="tm-card mb-4">
+            <h5 class="tm-card-title mb-3"><i class="bi bi-pie-chart me-2 text-accent"></i>Görev Durumları</h5>
+            <div class="d-flex flex-column gap-2">
+                <div class="d-flex align-items-center justify-content-between p-2 rounded"
+                     style="background:rgba(16,185,129,.08);">
+                    <span style="font-size:13px;color:#34D399;font-weight:500;">&#10003;&#65039; Tamamlandı</span>
+                    <span class="tm-badge" style="background:#10B981;">@tasks.Count(t => t.Status == TaskStatus.Done)</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between p-2 rounded"
+                     style="background:rgba(6,182,212,.08);">
+                    <span style="font-size:13px;color:#22D3EE;font-weight:500;">🔵 Devam Ediyor</span>
+                    <span class="tm-badge" style="background:#06B6D4;">@tasks.Count(t => t.Status == TaskStatus.InProgress)</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between p-2 rounded"
+                     style="background:rgba(245,158,11,.08);">
+                    <span style="font-size:13px;color:#FCD34D;font-weight:500;">🟡 İncelemede</span>
+                    <span class="tm-badge" style="background:#F59E0B;">@tasks.Count(t => t.Status == TaskStatus.Review)</span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between p-2 rounded"
+                     style="background:rgba(107,114,128,.08);">
+                    <span style="font-size:13px;color:#9CA3AF;font-weight:500;">&#9200; Bekliyor</span>
+                    <span class="tm-badge" style="background:#6B7280;">@tasks.Count(t => t.Status == TaskStatus.Todo)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Diğer Projeler -->
+        <div class="tm-card">
+            <h5 class="tm-card-title mb-3"><i class="bi bi-folder2 me-2 text-accent"></i>Tüm Projeler</h5>
+            <div class="d-flex flex-column gap-2">
+                @foreach (var p in allProjects)
+                {
+                    <a asp-controller="Project" asp-action="Overview" asp-route-id="@p.Id"
+                       class="d-flex align-items-center gap-2 p-2 rounded text-decoration-none"
+                       style="@(p.Id == Model.Id ? "background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.25);" : "border:1px solid transparent;") transition:all .2s;">
+                        <span style="font-size:20px;">@p.Icon</span>
+                        <div style="flex:1;min-width:0;">
+                            <div style="font-size:13px;font-weight:600;color:#F1F1F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@p.Name</div>
+                            @{
+                                int pPct = p.TotalTasks > 0 ? (int)Math.Round((double)p.CompletedTasks / p.TotalTasks * 100) : 0;
+                            }
+                            <div class="tm-progress mt-1" style="height:3px;">
+                                <div class="tm-progress-bar" style="width:@pPct%;background:@p.Color;"></div>
+                            </div>
+                        </div>
+                        @if (p.Id == Model.Id)
+                        {
+                            <i class="bi bi-check-circle-fill" style="color:#7C3AED;font-size:14px;"></i>
+                        }
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+</div>

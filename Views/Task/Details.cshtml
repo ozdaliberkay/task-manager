@@ -1,0 +1,311 @@
+@model TaskManagerApp.Models.TaskItem
+@using TaskManagerApp.Models
+@using Microsoft.AspNetCore.Mvc.Rendering
+@{
+    ViewData["Title"] = Model.Title;
+    var related     = ViewBag.RelatedTasks as List<TaskItem> ?? new();
+    var allUsers    = ViewBag.AllUsers    as List<AppUser>  ?? new();
+    string userRole = ViewBag.UserRole?.ToString() ?? "";
+    bool canAssign      = (bool)(ViewBag.CanAssign      ?? false);
+    bool canChangeStatus= (bool)(ViewBag.CanChangeStatus ?? false);
+    bool canAddNote     = (bool)(ViewBag.CanAddNote      ?? true);
+
+    string statusClass = Model.Status switch
+    {
+        TaskManagerApp.Models.TaskStatus.Done       => "tm-status-done",
+        TaskManagerApp.Models.TaskStatus.InProgress => "tm-status-inprogress",
+        TaskManagerApp.Models.TaskStatus.Review     => "tm-status-review",
+        _                                           => "tm-status-todo"
+    };
+    string statusLabel = Model.Status switch
+    {
+        TaskManagerApp.Models.TaskStatus.Done       => "✅ Tamamlandı",
+        TaskManagerApp.Models.TaskStatus.InProgress => "🔵 Devam Ediyor",
+        TaskManagerApp.Models.TaskStatus.Review     => "🟡 İncelemede",
+        _                                           => "⏳ Bekliyor"
+    };
+
+    // Durum seçenekleri
+    var statusOptions = new SelectList(new[]
+    {
+        new { Value = "Todo",       Text = "⏳ Bekliyor"     },
+        new { Value = "InProgress", Text = "🔵 Devam Ediyor" },
+        new { Value = "Review",     Text = "🟡 İncelemede"   },
+        new { Value = "Done",       Text = "✅ Tamamlandı"   },
+    }, "Value", "Text", Model.Status.ToString());
+
+    // Kullanıcı seçenekleri
+    var userOptions = new SelectList(
+        allUsers.Select(u => new { Value = u.Id, Text = u.FullName }),
+        "Value", "Text", Model.AssigneeUserId);
+}
+
+<!-- Geri + Breadcrumb -->
+<div class="mb-4 d-flex align-items-center gap-3">
+    <a asp-controller="Task" asp-action="Index" class="tm-btn tm-btn-ghost" style="padding:8px 14px;">
+        <i class="bi bi-arrow-left"></i> Görev Listesi
+    </a>
+    <span style="font-size:12px;color:#8B8BA7;">/ @Model.ProjectName / @Model.Title</span>
+</div>
+
+<div class="row g-4">
+    <!-- Sol: Ana İçerik -->
+    <div class="col-lg-8">
+
+        <!-- Görev Başlık Kartı -->
+        <div class="tm-card mb-4">
+            <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
+                <div style="flex:1;">
+                    <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                        <span class="tm-status @statusClass">@statusLabel</span>
+                        @switch (Model.Priority)
+                        {
+                            case TaskPriority.Urgent:
+                                <span class="tm-priority tm-priority-urgent"><i class="bi bi-exclamation-circle-fill"></i> Acil</span>
+                                break;
+                            case TaskPriority.High:
+                                <span class="tm-priority tm-priority-high"><i class="bi bi-arrow-up-circle-fill"></i> Yüksek</span>
+                                break;
+                            case TaskPriority.Medium:
+                                <span class="tm-priority tm-priority-medium"><i class="bi bi-dash-circle-fill"></i> Orta</span>
+                                break;
+                            default:
+                                <span class="tm-priority tm-priority-low"><i class="bi bi-arrow-down-circle-fill"></i> Düşük</span>
+                                break;
+                        }
+                        @foreach (var tag in Model.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            <span style="background:rgba(124,58,237,.15);color:#9F67FF;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;">@tag.Trim()</span>
+                        }
+                    </div>
+                    <h1 style="font-size:22px;font-weight:800;color:#F1F1F5;letter-spacing:-0.3px;">@Model.Title</h1>
+                </div>
+            </div>
+            <p style="font-size:14px;color:#8B8BA7;line-height:1.7;">@Model.Description</p>
+        </div>
+
+        <!-- İlerleme & Süre -->
+        <div class="tm-card mb-4">
+            <h5 class="tm-card-title mb-4"><i class="bi bi-bar-chart-fill me-2 text-accent"></i>İlerleme & Süre Takibi</h5>
+            <div class="mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span style="font-size:13px;font-weight:600;color:#F1F1F5;">Genel İlerleme</span>
+                    <span style="font-size:20px;font-weight:800;color:@(Model.Progress == 100 ? "#10B981" : "#9F67FF");">%@Model.Progress</span>
+                </div>
+                <div class="tm-progress" style="height:12px;">
+                    <div class="tm-progress-bar @(Model.Progress == 100 ? "done" : Model.Progress >= 80 ? "review" : "")"
+                         style="width:@Model.Progress%;"></div>
+                </div>
+            </div>
+            <div class="row g-3">
+                <div class="col-4">
+                    <div style="background:var(--tm-surface-2);border-radius:10px;padding:14px;text-align:center;">
+                        <div style="font-size:24px;font-weight:800;color:#9F67FF;">@Model.EstimatedHours</div>
+                        <div style="font-size:11px;color:#8B8BA7;text-transform:uppercase;letter-spacing:.5px;">Tahmini (sa)</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div style="background:var(--tm-surface-2);border-radius:10px;padding:14px;text-align:center;">
+                        <div style="font-size:24px;font-weight:800;color:#22D3EE;">@Model.LoggedHours</div>
+                        <div style="font-size:11px;color:#8B8BA7;text-transform:uppercase;letter-spacing:.5px;">Harcanan (sa)</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    @{ int remaining = Math.Max(0, Model.EstimatedHours - Model.LoggedHours); }
+                    <div style="background:var(--tm-surface-2);border-radius:10px;padding:14px;text-align:center;">
+                        <div style="font-size:24px;font-weight:800;color:@(remaining == 0 ? "#10B981" : "#F59E0B");">@remaining</div>
+                        <div style="font-size:11px;color:#8B8BA7;text-transform:uppercase;letter-spacing:.5px;">Kalan (sa)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notlar Bölümü -->
+        <div class="tm-card">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="tm-card-title mb-0">
+                    <i class="bi bi-chat-dots me-2 text-accent"></i>Görev Notları
+                    <span class="tm-badge ms-1">@Model.Notes.Count</span>
+                </h5>
+            </div>
+
+            @if (Model.Notes.Any())
+            {
+                <div class="tm-timeline" id="notesList">
+                    @foreach (var note in Model.Notes.OrderBy(n => n.CreatedAt))
+                    {
+                        <div class="tm-timeline-item">
+                            <div class="tm-timeline-dot" style="background:rgba(124,58,237,.2);color:#9F67FF;">
+                                <i class="bi bi-person"></i>
+                            </div>
+                            <div class="tm-note-card flex-grow-1">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span style="font-size:13px;font-weight:600;color:#F1F1F5;">@note.Author</span>
+                                    <span style="font-size:11px;color:#8B8BA7;">@note.CreatedAt.ToString("dd MMM yyyy, HH:mm")</span>
+                                </div>
+                                <p style="font-size:13.5px;color:#C4C4D4;line-height:1.6;margin:0;">@note.Content</p>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="text-center py-4" style="color:#8B8BA7;" id="emptyNotes">
+                    <i class="bi bi-chat-left" style="font-size:32px;display:block;margin-bottom:8px;opacity:.4;"></i>
+                    <p style="font-size:13px;">Henüz not eklenmedi. İlk notu siz ekleyin!</p>
+                </div>
+            }
+
+            <!-- Not Ekleme Formu — Herkes ekleyebilir -->
+            @if (canAddNote)
+            {
+                <hr class="tm-divider" />
+                @using (Html.BeginForm("AddNote", "Task", FormMethod.Post, new { id = "addNoteForm" }))
+                {
+                    @Html.AntiForgeryToken()
+                    @Html.Hidden("TaskId", Model.Id)
+                    <div class="mb-3">
+                        @Html.Label("Content", "Yeni Not Ekle", new { @class = "tm-form-label" })
+                        @Html.TextArea("Content", "", 3, 0, new {
+                            @class = "tm-form-control",
+                            placeholder = "Bir güncelleme, yorum veya ilerleme notu yazın...",
+                            id = "noteContent",
+                            required = "required",
+                            minlength = "3"
+                        })
+                        @Html.ValidationMessage("Content", "", new { @class = "text-danger", style = "font-size:12px;" })
+                    </div>
+                    <button type="submit" class="tm-btn tm-btn-primary" id="addNoteBtn">
+                        <i class="bi bi-send"></i> Not Ekle
+                    </button>
+                }
+            }
+        </div>
+    </div>
+
+    <!-- Sağ: Detay & Aksiyonlar -->
+    <div class="col-lg-4">
+
+        <!-- Durum Değiştirme — Admin/PM veya atanan kişi -->
+        @if (canChangeStatus)
+        {
+            <div class="tm-card mb-4" style="border:1px solid rgba(124,58,237,0.25);">
+                <h5 class="tm-card-title mb-3"><i class="bi bi-arrow-left-right me-2 text-accent"></i>Durum Güncelle</h5>
+                @using (Html.BeginForm("UpdateStatus", "Task", FormMethod.Post))
+                {
+                    @Html.AntiForgeryToken()
+                    @Html.Hidden("TaskId", Model.Id)
+                    <div class="mb-3">
+                        @Html.Label("NewStatus", "Yeni Durum", new { @class = "tm-form-label" })
+                        @Html.DropDownList("NewStatus", statusOptions, new { @class = "tm-form-control", id = "newStatusSelect" })
+                    </div>
+                    <button type="submit" class="tm-btn tm-btn-primary w-100 justify-content-center">
+                        <i class="bi bi-check2"></i> Durumu Güncelle
+                    </button>
+                }
+                <div style="font-size:11px;color:#5A5A75;margin-top:8px;text-align:center;">
+                    @if (userRole == "Admin" || userRole == "ProjectManager")
+                    {
+                        <span>Yönetici olarak tüm durumları güncelleyebilirsiniz.</span>
+                    }
+                    else
+                    {
+                        <span>Atanan kişi olarak durumu güncelleyebilirsiniz.</span>
+                    }
+                </div>
+            </div>
+        }
+
+        <!-- Kişi Atama — Sadece Admin/PM -->
+        @if (canAssign)
+        {
+            <div class="tm-card mb-4" style="border:1px solid rgba(16,185,129,0.2);">
+                <h5 class="tm-card-title mb-3"><i class="bi bi-person-check me-2" style="color:#10B981;"></i>Ekip Üyesi Ata</h5>
+                @using (Html.BeginForm("AssignUser", "Task", FormMethod.Post))
+                {
+                    @Html.AntiForgeryToken()
+                    @Html.Hidden("TaskId", Model.Id)
+                    <div class="mb-3">
+                        @Html.Label("UserId", "Atanacak Kişi", new { @class = "tm-form-label" })
+                        @Html.DropDownList("UserId", userOptions, "-- Kişi Seçin --", new { @class = "tm-form-control", id = "assignUserSelect" })
+                    </div>
+                    <button type="submit" class="tm-btn w-100 justify-content-center"
+                            style="background:rgba(16,185,129,0.15);color:#10B981;border:1px solid rgba(16,185,129,0.3);">
+                        <i class="bi bi-person-plus"></i> Görevi Ata
+                    </button>
+                }
+            </div>
+        }
+
+        <!-- Görev Detayları -->
+        <div class="tm-card mb-4">
+            <h5 class="tm-card-title mb-3"><i class="bi bi-info-circle me-2 text-accent"></i>Görev Detayları</h5>
+            <div class="d-flex flex-column gap-3" style="font-size:13px;">
+                <div>
+                    <div class="tm-form-label">Atanan Kişi</div>
+                    <div class="d-flex align-items-center gap-2">
+                        @{
+                            var assigneeUser = allUsers.FirstOrDefault(u => u.FullName == Model.Assignee);
+                            var aColor = assigneeUser?.AvatarColor ?? "#7C3AED";
+                        }
+                        <div class="tm-avatar tm-avatar-sm" style="background:@aColor;">@Model.AssigneeAvatar</div>
+                        <span style="color:#F1F1F5;font-weight:500;">@Model.Assignee</span>
+                    </div>
+                </div>
+                <div>
+                    <div class="tm-form-label">Proje</div>
+                    <div style="color:#F1F1F5;"><i class="bi bi-folder2 me-2 text-accent"></i>@Model.ProjectName</div>
+                </div>
+                <div>
+                    <div class="tm-form-label">Bitiş Tarihi</div>
+                    @{ bool overdue = Model.DueDate < DateTime.Today && Model.Status != TaskManagerApp.Models.TaskStatus.Done; }
+                    <div style="color:@(overdue ? "#EF4444" : "#F1F1F5");">
+                        <i class="bi bi-calendar2 me-2 @(overdue ? "" : "text-accent")"></i>@Model.DueDate.ToString("dd MMMM yyyy")
+                        @if (overdue) { <span class="ms-1 fw-bold">⚠ Gecikmiş</span> }
+                    </div>
+                </div>
+                <div>
+                    <div class="tm-form-label">Oluşturulma</div>
+                    <div style="color:#8B8BA7;"><i class="bi bi-clock me-2"></i>@Model.CreatedAt.ToString("dd MMMM yyyy")</div>
+                </div>
+                <div>
+                    <div class="tm-form-label">Etiketler</div>
+                    <div class="d-flex flex-wrap gap-1 mt-1">
+                        @foreach (var tag in Model.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            <span style="background:rgba(124,58,237,.15);color:#9F67FF;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;">@tag.Trim()</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- İlgili Görevler -->
+        @if (related.Any())
+        {
+            <div class="tm-card">
+                <h5 class="tm-card-title mb-3"><i class="bi bi-link-45deg me-2 text-accent"></i>Aynı Projedeki Görevler</h5>
+                <div class="d-flex flex-column gap-2">
+                    @foreach (var r in related)
+                    {
+                        @await Html.PartialAsync("_TaskCard", r)
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // Not ekleme formu submit
+    document.getElementById('addNoteForm')?.addEventListener('submit', function() {
+        const btn = document.getElementById('addNoteBtn');
+        if (btn) {
+            btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Ekleniyor...';
+            btn.disabled = true;
+        }
+    });
+</script>
+}

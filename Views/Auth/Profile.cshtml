@@ -1,0 +1,224 @@
+@model TaskManagerApp.Models.AppUser
+@using TaskManagerApp.Models
+@{
+    ViewData["Title"] = $"{Model.FullName} – Profil";
+    var userTasks = ViewBag.UserTasks as List<TaskItem> ?? new();
+    var allUsers  = ViewBag.AllUsers  as List<AppUser>  ?? new();
+}
+
+<div class="tm-profile-card mb-4">
+    <!-- Cover -->
+    <div class="tm-profile-cover"></div>
+    <!-- Info -->
+    <div class="p-4" style="margin-top:-36px;">
+        <div class="d-flex align-items-end gap-3 mb-4">
+            <div class="tm-avatar tm-avatar-xl" style="background:@Model.AvatarColor; border:3px solid #16161C;">
+                @Model.AvatarInitials
+            </div>
+            <div style="margin-bottom:4px;">
+                <h2 class="tm-page-title mb-1">@Model.FullName</h2>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="tm-status @(Model.Role == UserRole.Admin ? "tm-status-done" : Model.Role == UserRole.ProjectManager ? "tm-status-inprogress" : "tm-status-review")">
+                        @Model.Role.ToString()
+                    </span>
+                    <span style="font-size:12px;color:#8B8BA7;">
+                        <i class="bi bi-building me-1"></i>@Model.Department
+                    </span>
+                    @if (Model.IsOnline)
+                    {
+                        <span style="font-size:12px;color:#10B981;">
+                            <i class="bi bi-circle-fill me-1" style="font-size:8px;"></i>Çevrimiçi
+                        </span>
+                    }
+                    else
+                    {
+                        <span style="font-size:12px;color:#8B8BA7;">
+                            <i class="bi bi-circle me-1" style="font-size:8px;"></i>Çevrimdışı
+                        </span>
+                    }
+                </div>
+            </div>
+            <!-- Kullanıcı Geçiş -->
+            <div class="ms-auto d-flex gap-2 flex-wrap">
+                @foreach (var u in allUsers)
+                {
+                    <a asp-controller="Auth" asp-action="Profile" asp-route-id="@u.Id"
+                       class="tm-avatar tm-avatar-sm @(u.Id == Model.Id ? "ring-active" : "")"
+                       style="background:@u.AvatarColor; @(u.Id == Model.Id ? "box-shadow:0 0 0 2px #7C3AED;" : "") text-decoration:none;"
+                       title="@u.FullName">
+                        @u.AvatarInitials
+                    </a>
+                }
+            </div>
+        </div>
+
+        <hr class="tm-divider" />
+
+        <!-- İstatistik Satırı -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="tm-stat-card" style="--accent-color:#7C3AED;">
+                    <div class="tm-stat-icon" style="background:rgba(124,58,237,0.15); color:#9F67FF;">
+                        <i class="bi bi-envelope"></i>
+                    </div>
+                    <div class="tm-stat-value">@Model.Email.Split('@')[0]</div>
+                    <div class="tm-stat-label">E-posta</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="tm-stat-card" style="--accent-color:#10B981;">
+                    <div class="tm-stat-icon" style="background:rgba(16,185,129,0.15); color:#34D399;">
+                        <i class="bi bi-check2-all"></i>
+                    </div>
+                    <div class="tm-stat-value">@Model.TasksCompleted</div>
+                    <div class="tm-stat-label">Tamamlanan</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="tm-stat-card" style="--accent-color:#06B6D4;">
+                    <div class="tm-stat-icon" style="background:rgba(6,182,212,0.15); color:#22D3EE;">
+                        <i class="bi bi-arrow-repeat"></i>
+                    </div>
+                    <div class="tm-stat-value">@Model.TasksInProgress</div>
+                    <div class="tm-stat-label">Devam Eden</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="tm-stat-card" style="--accent-color:#F59E0B;">
+                    <div class="tm-stat-icon" style="background:rgba(245,158,11,0.15); color:#FCD34D;">
+                        <i class="bi bi-calendar-event"></i>
+                    </div>
+                    <div class="tm-stat-value">@Model.JoinedDate.ToString("MMM yyyy")</div>
+                    <div class="tm-stat-label">Katılım Tarihi</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Profil Detayları ve Görevler -->
+<div class="row g-4">
+    <!-- Sol: Bilgiler -->
+    <div class="col-md-4">
+        <div class="tm-card mb-4">
+            <h5 class="tm-card-title mb-3"><i class="bi bi-person-lines-fill me-2 text-accent"></i>Hesap Bilgileri</h5>
+            <div class="d-flex flex-column gap-3" style="font-size:13px;">
+                <div>
+                    <div class="tm-form-label">Tam Ad</div>
+                    <div style="color:#F1F1F5;">@Model.FullName</div>
+                </div>
+                <div>
+                    <div class="tm-form-label">Kullanıcı Adı</div>
+                    <div style="color:#F1F1F5;">@@Model.Username</div>
+                </div>
+                <div>
+                    <div class="tm-form-label">E-posta</div>
+                    <div style="color:#F1F1F5;">@Model.Email</div>
+                </div>
+                <div>
+                    <div class="tm-form-label">Departman</div>
+                    <div style="color:#F1F1F5;">@Model.Department</div>
+                </div>
+                <div>
+                    <div class="tm-form-label">Rol</div>
+                    <span class="tm-status @(Model.Role == UserRole.Admin ? "tm-status-done" : Model.Role == UserRole.ProjectManager ? "tm-status-inprogress" : "tm-status-review")">
+                        @Model.Role
+                    </span>
+                </div>
+                <div>
+                    <div class="tm-form-label">Durum</div>
+                    @if (Model.IsOnline)
+                    {
+                        <span style="color:#10B981;font-size:13px;font-weight:600;">
+                            <i class="bi bi-circle-fill me-1" style="font-size:8px;"></i>Çevrimiçi
+                        </span>
+                    }
+                    else
+                    {
+                        <span style="color:#8B8BA7;font-size:13px;">
+                            <i class="bi bi-circle me-1" style="font-size:8px;"></i>Çevrimdışı
+                        </span>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Tüm Ekip -->
+        <div class="tm-card">
+            <h5 class="tm-card-title mb-3"><i class="bi bi-people-fill me-2 text-accent"></i>Ekip Üyeleri</h5>
+            <div class="d-flex flex-column gap-2">
+                @foreach (var u in allUsers)
+                {
+                    <a asp-controller="Auth" asp-action="Profile" asp-route-id="@u.Id"
+                       class="d-flex align-items-center gap-2 p-2 rounded text-decoration-none"
+                       style="transition:all .2s; @(u.Id == Model.Id ? "background:rgba(124,58,237,0.1);" : "")">
+                        <div class="tm-avatar tm-avatar-sm" style="background:@u.AvatarColor;">@u.AvatarInitials</div>
+                        <div style="flex:1; overflow:hidden;">
+                            <div style="font-size:13px;color:#F1F1F5;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@u.FullName</div>
+                            <div style="font-size:11px;color:#8B8BA7;">@u.Role</div>
+                        </div>
+                        @if (u.IsOnline)
+                        {
+                            <span style="width:8px;height:8px;background:#10B981;border-radius:50%;flex-shrink:0;"></span>
+                        }
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ: Görevler -->
+    <div class="col-md-8">
+        <div class="tm-card">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="tm-card-title mb-0">
+                    <i class="bi bi-list-task me-2 text-accent"></i>
+                    Atanan Görevler
+                    <span class="tm-badge ms-2" style="font-size:11px;">@userTasks.Count</span>
+                </h5>
+                <a asp-controller="Task" asp-action="Index" asp-route-assignee="@Model.FullName"
+                   class="tm-btn tm-btn-ghost" style="font-size:12px;padding:6px 12px;">
+                    Tümünü Gör <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+            @if (userTasks.Any())
+            {
+                <div class="d-flex flex-column gap-3">
+                    @foreach (var t in userTasks)
+                    {
+                        <a asp-controller="Task" asp-action="Details" asp-route-id="@t.Id"
+                           class="tm-task-card priority-@t.Priority.ToString().ToLower() text-decoration-none d-block"
+                           style="color:inherit;">
+                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                <div style="font-size:14px;font-weight:600;color:#F1F1F5;">@t.Title</div>
+                                <span class="tm-status @(t.Status == TaskManagerApp.Models.TaskStatus.Done ? "tm-status-done" : t.Status == TaskManagerApp.Models.TaskStatus.InProgress ? "tm-status-inprogress" : t.Status == TaskManagerApp.Models.TaskStatus.Review ? "tm-status-review" : "tm-status-todo")" style="white-space:nowrap;">
+                                    @(t.Status == TaskManagerApp.Models.TaskStatus.InProgress ? "Devam Ediyor" : t.Status == TaskManagerApp.Models.TaskStatus.Done ? "Tamamlandı" : t.Status == TaskManagerApp.Models.TaskStatus.Review ? "İncelemede" : "Bekliyor")
+                                </span>
+                            </div>
+                            <div class="d-flex align-items-center gap-3 mb-2" style="font-size:12px;color:#8B8BA7;">
+                                <span><i class="bi bi-folder2 me-1"></i>@t.ProjectName</span>
+                                <span><i class="bi bi-calendar2 me-1"></i>@t.DueDate.ToString("dd MMM")</span>
+                                <span><i class="bi bi-clock me-1"></i>@t.LoggedHours / @t.EstimatedHours sa</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="tm-progress flex-grow-1">
+                                    <div class="tm-progress-bar @(t.Progress == 100 ? "done" : t.Progress >= 80 ? "review" : "")"
+                                         style="width:@t.Progress%;"></div>
+                                </div>
+                                <span style="font-size:12px;font-weight:600;color:#F1F1F5;min-width:32px;text-align:right;">%@t.Progress</span>
+                            </div>
+                        </a>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="text-center py-5" style="color:#8B8BA7;">
+                    <i class="bi bi-inbox" style="font-size:40px;display:block;margin-bottom:12px;opacity:.4;"></i>
+                    <p style="font-size:14px;">Henüz atanmış görev yok</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>

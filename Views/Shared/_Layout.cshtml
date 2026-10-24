@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="TaskManager - Modern Görev ve Proje Yönetim Sistemi" />
+    <title>@ViewData["Title"] – TaskManager</title>
+    <script type="importmap"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/taskmanager.css" asp-append-version="true" />
+</head>
+<body class="tm-body">
+
+@{
+    var sessionUserId   = Context.Session.GetInt32("UserId");
+    var sessionName     = Context.Session.GetString("UserFullName") ?? "Misafir";
+    var sessionRole     = Context.Session.GetString("UserRole")     ?? "";
+    var sessionInitials = Context.Session.GetString("UserInitials") ?? "?";
+    var sessionColor    = Context.Session.GetString("UserAvatarColor") ?? "#7C3AED";
+    bool isLoggedIn     = sessionUserId.HasValue;
+
+    string roleLabel = sessionRole switch
+    {
+        "Admin"          => "Yönetici",
+        "ProjectManager" => "Proje Yöneticisi",
+        "Developer"      => "Geliştirici",
+        "Designer"       => "Tasarımcı",
+        "Viewer"         => "Gözlemci",
+        _                => sessionRole
+    };
+}
+
+    <!-- Sidebar -->
+    <aside class="tm-sidebar" id="tmSidebar">
+        <div class="tm-sidebar-header">
+            <div class="tm-logo">
+                <span class="tm-logo-icon">⚡</span>
+                <span class="tm-logo-text">TaskManager</span>
+            </div>
+        </div>
+
+        <nav class="tm-nav">
+            <div class="tm-nav-section-label">ANA MENÜ</div>
+            <ul class="tm-nav-list">
+                <li>
+                    <a asp-controller="Project" asp-action="Dashboard" class="tm-nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Project" && ViewContext.RouteData.Values["action"]?.ToString() == "Dashboard" ? "active" : "")">
+                        <i class="bi bi-grid-1x2-fill"></i>
+                        <span>Pano</span>
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Task" asp-action="Index" class="tm-nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Task" && ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "active" : "")">
+                        <i class="bi bi-check2-square"></i>
+                        <span>Görevler</span>
+                    </a>
+                </li>
+                @if (sessionRole == "Admin" || sessionRole == "ProjectManager")
+                {
+                    <li>
+                        <a asp-controller="Task" asp-action="Create" class="tm-nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Task" && ViewContext.RouteData.Values["action"]?.ToString() == "Create" ? "active" : "")">
+                            <i class="bi bi-plus-square"></i>
+                            <span>Görev Ekle</span>
+                        </a>
+                    </li>
+                }
+                <li>
+                    <a asp-controller="Project" asp-action="Notes" class="tm-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Notes" ? "active" : "")">
+                        <i class="bi bi-journal-text"></i>
+                        <span>Notlar</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="tm-nav-section-label">PROJELER</div>
+            <ul class="tm-nav-list">
+                <li>
+                    <a asp-controller="Project" asp-action="Overview" asp-route-id="1" class="tm-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Overview" && ViewContext.RouteData.Values["id"]?.ToString() == "1" ? "active" : "")">
+                        <span class="tm-project-dot" style="background:#7C3AED;"></span>
+                        <span>UI Redesign</span>
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Project" asp-action="Overview" asp-route-id="2" class="tm-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Overview" && ViewContext.RouteData.Values["id"]?.ToString() == "2" ? "active" : "")">
+                        <span class="tm-project-dot" style="background:#06B6D4;"></span>
+                        <span>E-Commerce Backend</span>
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Project" asp-action="Overview" asp-route-id="3" class="tm-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Overview" && ViewContext.RouteData.Values["id"]?.ToString() == "3" ? "active" : "")">
+                        <span class="tm-project-dot" style="background:#F59E0B;"></span>
+                        <span>Mobile App v2</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="tm-nav-section-label">HESAP</div>
+            <ul class="tm-nav-list">
+                @if (isLoggedIn)
+                {
+                    <li>
+                        <a asp-controller="Auth" asp-action="Profile" asp-route-id="@sessionUserId"
+                           class="tm-nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Auth" && ViewContext.RouteData.Values["action"]?.ToString() == "Profile" ? "active" : "")">
+                            <i class="bi bi-person-circle"></i>
+                            <span>Profil</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="Auth" asp-action="Logout" class="tm-nav-link" id="logoutLink">
+                            <i class="bi bi-box-arrow-right"></i>
+                            <span>Çıkış Yap</span>
+                        </a>
+                    </li>
+                }
+                else
+                {
+                    <li>
+                        <a asp-controller="Auth" asp-action="Login" class="tm-nav-link">
+                            <i class="bi bi-box-arrow-in-right"></i>
+                            <span>Giriş Yap</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </nav>
+
+        <div class="tm-sidebar-footer">
+            <div class="tm-user-chip">
+                <div class="tm-avatar tm-avatar-sm" style="background:@sessionColor;">@sessionInitials</div>
+                <div class="tm-user-info">
+                    <span class="tm-user-name">@sessionName</span>
+                    <span class="tm-user-role">@roleLabel</span>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="tm-main">
+        <!-- Top Bar -->
+        <header class="tm-topbar">
+            <div class="tm-topbar-left">
+                <button class="tm-sidebar-toggle" id="sidebarToggle" onclick="document.getElementById('tmSidebar').classList.toggle('collapsed')">
+                    <i class="bi bi-list"></i>
+                </button>
+                <nav aria-label="breadcrumb" class="d-none d-md-block">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="/" class="tm-breadcrumb-link">Ana Sayfa</a></li>
+                        <li class="breadcrumb-item active">@ViewData["Title"]</li>
+                    </ol>
+                </nav>
+            </div>
+            <div class="tm-topbar-right">
+                <button class="tm-icon-btn" title="Arama">
+                    <i class="bi bi-search"></i>
+                </button>
+                <button class="tm-icon-btn" title="Bildirimler">
+                    <i class="bi bi-bell"></i>
+                    <span class="tm-notif-dot"></span>
+                </button>
+                @if (isLoggedIn)
+                {
+                    <a asp-controller="Auth" asp-action="Profile" asp-route-id="@sessionUserId"
+                       class="tm-avatar tm-avatar-sm" style="background:@sessionColor; text-decoration:none;"
+                       title="@sessionName">@sessionInitials</a>
+                }
+                else
+                {
+                    <a asp-controller="Auth" asp-action="Login" class="tm-btn tm-btn-primary" style="padding:6px 14px;font-size:13px;">
+                        <i class="bi bi-box-arrow-in-right"></i> Giriş Yap
+                    </a>
+                }
+            </div>
+        </header>
+
+        <!-- Page Content -->
+        <main class="tm-content" role="main">
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="alert tm-alert-success alert-dismissible fade show mb-4" role="alert">
+                    <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @if (TempData["ErrorMessage"] != null)
+            {
+                <div class="alert alert-dismissible fade show mb-4" role="alert"
+                     style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#FCA5A5;">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

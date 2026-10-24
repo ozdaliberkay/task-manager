@@ -1,0 +1,197 @@
+@model TaskManagerApp.Models.Project
+@using TaskManagerApp.Models
+@{
+    ViewData["Title"] = $"{Model.Name} – Notlar";
+    var allProjects = ViewBag.AllProjects as List<Project> ?? new();
+    var categoryColors = new Dictionary<string, string>
+    {
+        ["Design"]    = "#EC4899",
+        ["Sprint"]    = "#7C3AED",
+        ["Technical"] = "#06B6D4",
+        ["General"]   = "#6B7280"
+    };
+}
+
+<!-- Başlık -->
+<div class="tm-page-header">
+    <div class="d-flex align-items-center gap-3">
+        <a asp-controller="Project" asp-action="Dashboard" class="tm-btn tm-btn-ghost" style="padding:8px 14px;">
+            <i class="bi bi-arrow-left"></i>
+        </a>
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span style="font-size:24px;">@Model.Icon</span>
+                <h1 class="tm-page-title mb-0">@Model.Name</h1>
+                <div style="width:10px;height:10px;border-radius:50%;background:@Model.Color;"></div>
+            </div>
+            <p class="tm-page-subtitle">@Model.Description · @Model.Notes.Count not</p>
+        </div>
+    </div>
+    <button class="tm-btn tm-btn-primary">
+        <i class="bi bi-plus-lg"></i> Not Ekle
+    </button>
+</div>
+
+<div class="row g-4">
+    <!-- Sol: Notlar -->
+    <div class="col-lg-8">
+        <!-- Proje Özeti -->
+        <div class="tm-card mb-4" style="background:linear-gradient(135deg,rgba(124,58,237,.08),rgba(6,182,212,.05));border-color:rgba(124,58,237,.2);">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                <div class="d-flex gap-4 flex-wrap">
+                    <div>
+                        <div style="font-size:11px;color:#8B8BA7;text-transform:uppercase;letter-spacing:.5px;">Proje Sahibi</div>
+                        <div style="font-size:14px;font-weight:600;color:#F1F1F5;margin-top:2px;">@Model.Owner</div>
+                    </div>
+                    <div>
+                        <div style="font-size:11px;color:#8B8BA7;text-transform:uppercase;letter-spacing:.5px;">Başlangıç</div>
+                        <div style="font-size:14px;font-weight:600;color:#F1F1F5;margin-top:2px;">@Model.StartDate.ToString("dd MMM yyyy")</div>
+                    </div>
+                    <div>
+                        <div style="font-size:11px;color:#8B8BA7;text-transform:uppercase;letter-spacing:.5px;">Bitiş</div>
+                        <div style="font-size:14px;font-weight:600;color:#F1F1F5;margin-top:2px;">@Model.EndDate.ToString("dd MMM yyyy")</div>
+                    </div>
+                    <div>
+                        <div style="font-size:11px;color:#8B8BA7;text-transform:uppercase;letter-spacing:.5px;">İlerleme</div>
+                        @{
+                            int pct = Model.TotalTasks > 0 ? (int)Math.Round((double)Model.CompletedTasks / Model.TotalTasks * 100) : 0;
+                        }
+                        <div style="font-size:14px;font-weight:700;color:@Model.Color;margin-top:2px;">%@pct</div>
+                    </div>
+                </div>
+                <a asp-controller="Task" asp-action="Index" asp-route-projectId="@Model.Id"
+                   class="tm-btn tm-btn-secondary" style="font-size:12px;">
+                    <i class="bi bi-list-task me-1"></i>Görevlere Git
+                </a>
+            </div>
+        </div>
+
+        <!-- Not Listesi -->
+        @if (Model.Notes.Any())
+        {
+            <div class="d-flex flex-column gap-3">
+                @foreach (var note in Model.Notes)
+                {
+                    var catColor = categoryColors.GetValueOrDefault(note.Category, "#6B7280");
+                    <div class="tm-card" style="border-left:3px solid @catColor;">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <h5 style="font-size:15px;font-weight:700;color:#F1F1F5;margin:0;">@note.Title</h5>
+                                <span style="background:@catColor + "22";color:@catColor;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;">
+                                    @note.Category
+                                </span>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button class="tm-btn tm-btn-ghost" style="padding:4px 10px;font-size:12px;">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="tm-btn tm-btn-ghost" style="padding:4px 10px;font-size:12px;color:#EF4444;">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <p style="font-size:14px;color:#C4C4D4;line-height:1.7;margin-bottom:12px;">@note.Content</p>
+                        <div class="d-flex align-items-center gap-3" style="font-size:12px;color:#8B8BA7;">
+                            <span><i class="bi bi-person me-1"></i>@note.Author</span>
+                            <span><i class="bi bi-calendar me-1"></i>@note.CreatedAt.ToString("dd MMM yyyy, HH:mm")</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="tm-card text-center py-5" style="color:#8B8BA7;">
+                <i class="bi bi-journal-plus" style="font-size:48px;display:block;margin-bottom:16px;opacity:.3;"></i>
+                <h5 style="color:#F1F1F5;margin-bottom:8px;">Henüz not eklenmedi</h5>
+                <p style="font-size:13px;">Bu proje için ilk notu ekle</p>
+                <button class="tm-btn tm-btn-primary mt-2"><i class="bi bi-plus-lg"></i> Not Ekle</button>
+            </div>
+        }
+
+        <!-- Yeni Not Formu -->
+        <div class="tm-card mt-4">
+            <h5 class="tm-card-title mb-3"><i class="bi bi-pencil-square me-2 text-accent"></i>Yeni Not Ekle</h5>
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <label class="tm-form-label">Not Başlığı</label>
+                    <input type="text" class="tm-form-control" placeholder="Not başlığını girin..." />
+                </div>
+                <div class="col-md-4">
+                    <label class="tm-form-label">Kategori</label>
+                    <select class="tm-form-control">
+                        <option>General</option>
+                        <option>Design</option>
+                        <option>Technical</option>
+                        <option>Sprint</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="tm-form-label">İçerik</label>
+                    <textarea class="tm-form-control" rows="4" placeholder="Not içeriğini yazın..."></textarea>
+                </div>
+                <div class="col-12">
+                    <button class="tm-btn tm-btn-primary">
+                        <i class="bi bi-journal-plus"></i> Not Kaydet
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ: Proje Seçici + İstatistik -->
+    <div class="col-lg-4">
+        <!-- Diğer Projeler -->
+        <div class="tm-card mb-4">
+            <h5 class="tm-card-title mb-3"><i class="bi bi-folder2 me-2 text-accent"></i>Diğer Projeler</h5>
+            <div class="d-flex flex-column gap-2">
+                @foreach (var p in allProjects)
+                {
+                    <a asp-controller="Project" asp-action="Notes" asp-route-id="@p.Id"
+                       class="d-flex align-items-center gap-2 p-2 rounded text-decoration-none @(p.Id == Model.Id ? "" : "")"
+                       style="@(p.Id == Model.Id ? "background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.25);" : "border:1px solid transparent;") transition:all .2s;">
+                        <span style="font-size:20px;">@p.Icon</span>
+                        <div style="flex:1;min-width:0;">
+                            <div style="font-size:13px;font-weight:600;color:#F1F1F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@p.Name</div>
+                            <div style="font-size:11px;color:#8B8BA7;">@p.Notes.Count not</div>
+                        </div>
+                        @if (p.Id == Model.Id)
+                        {
+                            <i class="bi bi-check-circle-fill" style="color:#7C3AED;font-size:14px;"></i>
+                        }
+                    </a>
+                }
+            </div>
+        </div>
+
+        <!-- Not Kategorileri -->
+        <div class="tm-card">
+            <h5 class="tm-card-title mb-3"><i class="bi bi-tag me-2 text-accent"></i>Kategoriler</h5>
+            @{
+                var catGroups = Model.Notes.GroupBy(n => n.Category).ToList();
+            }
+            @if (catGroups.Any())
+            {
+                <div class="d-flex flex-column gap-2">
+                    @foreach (var grp in catGroups)
+                    {
+                        var color = categoryColors.GetValueOrDefault(grp.Key, "#6B7280");
+                        <div class="d-flex align-items-center justify-content-between p-2 rounded"
+                             style="background:var(--tm-surface-2);">
+                            <div class="d-flex align-items-center gap-2">
+                                <div style="width:10px;height:10px;border-radius:50%;background:@color;"></div>
+                                <span style="font-size:13px;color:#F1F1F5;">@grp.Key</span>
+                            </div>
+                            <span class="tm-badge" style="background:@color;">@grp.Count()</span>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <p style="font-size:13px;color:#8B8BA7;text-align:center;padding:20px 0;">Kategori yok</p>
+            }
+        </div>
+    </div>
+</div>
+
