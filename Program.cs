@@ -1,3 +1,6 @@
+// PostgreSQL DateTime uyumluluğu
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -38,5 +41,19 @@ app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Project}/{action=Dashboard}/{id?}")
     .WithStaticAssets();
+
+// Veritabanı erişilebilirse otomatik seed kontrolü
+try
+{
+    using var c = new TaskManagerApp.Models.Context();
+    if (c.Database.CanConnect())
+    {
+        TaskManagerApp.Services.DbSeeder.Seed(c);
+    }
+}
+catch
+{
+    // Veritabanı henüz oluşturulmadıysa uygulama başlangıcını engelleme
+}
 
 app.Run();

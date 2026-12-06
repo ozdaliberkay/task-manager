@@ -40,12 +40,33 @@
         "Value", "Text", Model.AssigneeUserId);
 }
 
-<!-- Geri + Breadcrumb -->
-<div class="mb-4 d-flex align-items-center gap-3">
-    <a asp-controller="Task" asp-action="Index" class="tm-btn tm-btn-ghost" style="padding:8px 14px;">
-        <i class="bi bi-arrow-left"></i> Görev Listesi
-    </a>
-    <span style="font-size:12px;color:#8B8BA7;">/ @Model.ProjectName / @Model.Title</span>
+<!-- Geri + Breadcrumb + Aksiyonlar -->
+<div class="mb-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div class="d-flex align-items-center gap-3">
+        <a asp-controller="Task" asp-action="Index" class="tm-btn tm-btn-ghost" style="padding:8px 14px;">
+            <i class="bi bi-arrow-left"></i> Görev Listesi
+        </a>
+        <span style="font-size:12px;color:#8B8BA7;">/ @Model.ProjectName / @Model.Title</span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        @if (canChangeStatus)
+        {
+            <a asp-controller="Task" asp-action="Edit" asp-route-id="@Model.Id" class="tm-btn tm-btn-ghost" style="padding:8px 14px;">
+                <i class="bi bi-pencil-square"></i> Düzenle
+            </a>
+        }
+        @if (canAssign)
+        {
+            <form asp-controller="Task" asp-action="Delete" asp-route-id="@Model.Id" method="post"
+                  onsubmit="return confirm('Bu görevi veritabanından kalıcı olarak silmek istediğinize emin misiniz?');"
+                  style="display:inline;">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="tm-btn" style="padding:8px 14px;background:rgba(239,68,68,.15);color:#EF4444;border:1px solid rgba(239,68,68,.3);">
+                    <i class="bi bi-trash"></i> Sil
+                </button>
+            </form>
+        }
+    </div>
 </div>
 
 <div class="row g-4">

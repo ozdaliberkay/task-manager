@@ -2,6 +2,8 @@ bin/
 obj/
 .vs/
 .vscode/
+.local/
+Library/
 *.db
 *.db-journal
 app.db

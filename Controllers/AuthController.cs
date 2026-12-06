@@ -1,15 +1,17 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using TaskManagerApp.Models;
-using TaskManagerApp.Services;
+using TaskStatus = TaskManagerApp.Models.TaskStatus;
 
 namespace TaskManagerApp.Controllers
 {
     public class AuthController : Controller
     {
+        Context c = new Context();
+
         // GET: /Auth/Login
         public IActionResult Login()
         {
-            // Zaten giriş yapılmışsa dashboard'a yönlendir
             if (HttpContext.Session.GetInt32("UserId").HasValue)
                 return RedirectToAction("Dashboard", "Project");
 
@@ -21,11 +23,12 @@ namespace TaskManagerApp.Controllers
         [HttpPost]
         public IActionResult Login(string username, string password)
         {
-            var user = MockDataService.Authenticate(username, password);
+            var user = c.AppUsers.FirstOrDefault(u =>
+                u.Username.ToLower() == (username ?? "").ToLower() &&
+                u.Password == (password ?? ""));
 
             if (user != null)
             {
-                // Session'a kullanıcı bilgilerini kaydet
                 HttpContext.Session.SetInt32("UserId", user.Id);
                 HttpContext.Session.SetString("UserFullName", user.FullName);
                 HttpContext.Session.SetString("UserRole", user.Role.ToString());
@@ -52,23 +55,36 @@ namespace TaskManagerApp.Controllers
         // GET: /Auth/Profile/{id}
         public IActionResult Profile(int id = 0)
         {
-            // Giriş yapılmamışsa login'e yönlendir
             var sessionUserId = HttpContext.Session.GetInt32("UserId");
             if (!sessionUserId.HasValue)
                 return RedirectToAction("Login");
 
-            // id=0 ise kendi profilini göster
             if (id == 0) id = sessionUserId.Value;
 
-            var user = MockDataService.GetUserById(id);
+            var user = c.AppUsers
+                .Include(u => u.DepartmentEntity)
+                .FirstOrDefault(u => u.Id == id);
             if (user == null) return NotFound();
 
-            var allTasks = MockDataService.GetTasks();
-            var userTasks = allTasks.Where(t => t.Assignee == user.FullName).ToList();
+            var userTasks = c.Tasks
+                .Include(t => t.Project)
+                .Where(t => t.AssigneeUserId == user.Id)
+                .ToList();
+
+            foreach (var t in userTasks)
+            {
+                t.Assignee = user.FullName;
+                t.AssigneeAvatar = user.AvatarInitials;
+                t.ProjectName = t.Project?.Name ?? "";
+            }
+
+            user.Department = user.DepartmentEntity?.Name ?? "";
+            user.TasksCompleted = userTasks.Count(t => t.Status == TaskStatus.Done);
+            user.TasksInProgress = userTasks.Count(t => t.Status == TaskStatus.InProgress);
 
             ViewData["Title"] = $"{user.FullName} - Profil";
             ViewBag.UserTasks = userTasks;
-            ViewBag.AllUsers = MockDataService.GetUsers();
+            ViewBag.AllUsers = c.AppUsers.OrderBy(u => u.Id).ToList();
             ViewBag.IsOwnProfile = (id == sessionUserId.Value);
             return View(user);
         }

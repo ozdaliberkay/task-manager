@@ -1,24 +1,20 @@
 using Microsoft.AspNetCore.Mvc;
-using TaskManagerApp.Services;
 using TaskManagerApp.Models;
 using TaskStatus = TaskManagerApp.Models.TaskStatus;
 
 namespace TaskManagerApp.ViewComponents
 {
-    /// <summary>
-    /// TaskStatsViewComponent — Görev istatistiklerini gösteren ViewComponent.
-    /// Dashboard ve Görev Listesi sayfasında kullanılır.
-    /// </summary>
     public class TaskStatsViewComponent : ViewComponent
     {
         public IViewComponentResult Invoke(int? projectId = null)
         {
-            var allTasks = MockDataService.GetTasks();
+            using var c = new Context();
+            var query = c.Tasks.AsQueryable();
 
-            // Belirli bir projeye filtrele (opsiyonel)
-            var tasks = projectId.HasValue
-                ? allTasks.Where(t => t.ProjectId == projectId.Value).ToList()
-                : allTasks;
+            if (projectId.HasValue)
+                query = query.Where(t => t.ProjectId == projectId.Value);
+
+            var tasks = query.ToList();
 
             var model = new TaskStatsModel
             {

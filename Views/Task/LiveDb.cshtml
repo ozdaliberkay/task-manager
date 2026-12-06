@@ -1,0 +1,103 @@
+@using TaskManagerApp.Models
+@{
+    ViewData["Title"] = "Canlı Veritabanı İzleme";
+    bool isConnected = (bool)(ViewBag.IsConnected ?? false);
+    string dbInfo = ViewBag.DbInfo?.ToString() ?? "";
+    var tasks = ViewBag.Tasks as List<TaskItem> ?? new();
+    var logs = ViewBag.Logs as List<ActivityLog> ?? new();
+}
+
+<div class="tm-page-header">
+    <div>
+        <h1 class="tm-page-title">Canlı PostgreSQL Veritabanı</h1>
+        <p class="tm-page-subtitle">Uygulama üzerinden yapılan ekleme, güncelleme ve silme işlemlerinin anlık veritabanı durumu</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Task" asp-action="LiveDb" class="tm-btn tm-btn-ghost">
+            <i class="bi bi-arrow-clockwise"></i> Yenile
+        </a>
+        <a asp-controller="Task" asp-action="Index" class="tm-btn tm-btn-primary">
+            <i class="bi bi-list-task"></i> Görevlere Dön
+        </a>
+    </div>
+</div>
+
+<!-- Bağlantı Durumu -->
+<div class="tm-card mb-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <span style="width:12px;height:12px;border-radius:50%;background:@(isConnected ? "#10B981" : "#EF4444");display:inline-block;"></span>
+            <div>
+                <div style="font-weight:700;color:#F1F1F5;">
+                    @(isConnected ? "PostgreSQL Bağlantısı Aktif" : "Veritabanı Bağlantı Hatası")
+                </div>
+                <div style="font-size:12.5px;color:#8B8BA7;">@dbInfo</div>
+            </div>
+        </div>
+        <div style="font-size:13px;color:#8B8BA7;">
+            Toplam Canlı Görev: <strong style="color:#F1F1F5;">@tasks.Count</strong> &nbsp;|&nbsp;
+            Son İşlem Logu: <strong style="color:#F1F1F5;">@logs.Count</strong>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Sol: Canlı activity_logs Tablosu -->
+    <div class="col-lg-5">
+        <div class="tm-card h-100">
+            <h5 class="tm-card-title mb-3"><i class="bi bi-activity me-2 text-accent"></i>Canlı İşlem Logları (activity_logs)</h5>
+            <div style="max-height:460px;overflow-y:auto;">
+                @foreach (var log in logs)
+                {
+                    string badgeColor = log.ActionType switch
+                    {
+                        "INSERT" => "#10B981",
+                        "UPDATE" => "#F59E0B",
+                        "DELETE" => "#EF4444",
+                        _ => "#8B8BA7"
+                    };
+                    <div class="p-3 mb-2 rounded" style="background:var(--tm-surface-2);border-left:3px solid @badgeColor;">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span style="font-size:11px;font-weight:700;color:@badgeColor;">@log.ActionType (#@log.EntityId)</span>
+                            <span style="font-size:11px;color:#5A5A75;">@log.CreatedAt.ToString("dd.MM.yyyy HH:mm:ss")</span>
+                        </div>
+                        <div style="font-size:13px;color:#F1F1F5;">@log.Summary</div>
+                        <div style="font-size:11px;color:#8B8BA7;margin-top:2px;">İşlemi yapan: @log.ActorName</div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ: Canlı vw_task_details Görünümü -->
+    <div class="col-lg-7">
+        <div class="tm-card h-100">
+            <h5 class="tm-card-title mb-3"><i class="bi bi-table me-2 text-accent"></i>Anlık Görev Tablosu (vw_task_details)</h5>
+            <div class="table-responsive">
+                <table class="tm-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>BAŞLIK</th>
+                            <th>PROJE</th>
+                            <th>DURUM</th>
+                            <th>İLERLEME</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in tasks)
+                        {
+                            <tr>
+                                <td style="color:#8B8BA7;">#@t.Id</td>
+                                <td style="font-weight:600;color:#F1F1F5;">@t.Title</td>
+                                <td style="font-size:12px;color:#8B8BA7;">@t.ProjectName</td>
+                                <td><span class="tm-status tm-status-inprogress">@t.Status</span></td>
+                                <td style="font-weight:700;color:#9F67FF;">%@t.Progress</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
