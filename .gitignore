@@ -6,4 +6,5 @@ obj/
 Library/
 *.db
 *.db-journal
+*.pptx
 app.db
